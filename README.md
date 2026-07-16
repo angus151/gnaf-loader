@@ -2,6 +2,80 @@
 
 A quick way to load the complete Geocoded National Address File of Australia (GNAF) and Australian Administrative Boundaries into Postgres, simplified and ready to use as reference data for geocoding, analysis, visualisation and aggregation.
 
+## SQL Server (Local MSSQL)
+
+This repository now includes a SQL Server path for running SQL Server-compatible scripts locally:
+
+- `load-gnaf-mssql.py` runs scripts from the `mssql-scripts` folder against local SQL Server.
+- `mssql-scripts/*.sql` now includes best-effort SQL Server conversions for all scripts in `postgres-scripts`.
+- `supporting-files/convert-postgres-sql-to-mssql.py` regenerates SQL Server scripts from Postgres source scripts.
+
+### Quick start (local MSSQL)
+
+1. Install a local SQL Server instance.
+2. Install `sqlcmd` (SQL Server command line tool) and ensure it is on your PATH.
+3. (Optional) regenerate MSSQL scripts from current Postgres scripts:
+
+`python supporting-files/convert-postgres-sql-to-mssql.py`
+
+4. Import raw source data first (recommended):
+
+`python load-gnaf-mssql.py --import-raw --import-only --host localhost --db geoscape --trust-server-certificate --gnaf-tables-path "C:\temp\geoscape_202605\G-NAF" --admin-bdys-path "C:\temp\geoscape_202605\Administrative Boundaries"`
+
+`python load-gnaf-mssql.py --import-raw --import-only --host localhost --db geoscape --trust-server-certificate --gnaf-tables-path "C:\data\gnaf\g-naf_may26_allstates_gda2020_psv_1023\G-NAF\G-NAF MAY 2026\Standard" --admin-bdys-path "C:\data\gnaf\may26_adminbounds_gda_2020_shp" --ogr2ogr-path "C:\data\ogr\bin\gdal\apps"`
+
+Notes:
+
+- `--import-raw` runs a raw load phase before pipeline scripts.
+- `--import-only` stops after raw import.
+- `--local-server-dir` can be used if SQL Server must read the GNAF files via a different local path.
+- Raw GNAF files are loaded with `BULK INSERT` into `raw_gnaf.*` tables.
+- Raw admin boundary files are loaded with `ogr2ogr` into `raw_admin_bdys.*` tables.
+
+5. Run the full pipeline (local Windows authentication):
+
+`python load-gnaf-mssql.py --host localhost --port 1433 --db geoscape --trust-server-certificate`
+
+Pipeline mode is now step-based and mirrors `load-gnaf.py` parts where possible (parts 1-6).
+You can control migrated steps with:
+
+- `--raw-fk` to include the raw primary/foreign key step (`01-06-*`)
+- `--no-boundary-tag` to skip boundary tagging scripts (`04-*`)
+- `--skip-qa` to skip QA row-count script (`xx_qa_table_counts.sql`)
+
+Run one step only:
+
+- `python load-gnaf-mssql.py --host localhost --db geoscape --trust-server-certificate --step part1`
+- `python load-gnaf-mssql.py --host localhost --db geoscape --trust-server-certificate --step part3`
+- `python load-gnaf-mssql.py --host localhost --db geoscape --trust-server-certificate --step part4`
+
+Notes for `--step`:
+
+- `--step` cannot be combined with `--import-raw` or `--scripts`.
+- Steps `part3`-`part6` require raw tables from both GNAF and admin boundary imports.
+- If `raw_admin_bdys.aus_localities` / `raw_admin_bdys.aus_state` / `raw_admin_bdys.aus_state_polygon` are missing after import, the selected admin boundary source files likely do not include those layers.
+
+If your local SQL Server is a named instance (for example `SQLEXPRESS`), use:
+
+`python load-gnaf-mssql.py --host localhost --instance SQLEXPRESS --db geoscape --trust-server-certificate`
+
+6. Or run import + pipeline in one command:
+
+`python load-gnaf-mssql.py --import-raw --host localhost --db geoscape --trust-server-certificate --gnaf-tables-path "C:\temp\geoscape_202605\G-NAF" --admin-bdys-path "C:\temp\geoscape_202605\Administrative Boundaries"`
+
+7. Or run selected scripts only:
+
+`python load-gnaf-mssql.py --scripts 01-01-drop-tables.sql 01-03-raw-gnaf-create-tables.sql --host localhost --port 1433 --db geoscape --trust-server-certificate`
+
+When running in pipeline mode (without `--scripts`), the loader checks for required raw source tables and exits early with a clear message if they are missing.
+
+This SQL Server loader uses Windows integrated authentication only (no username/password parameters).
+It executes scripts using `sqlcmd`.
+
+### Scope note
+
+The full GNAF loader pipeline in `load-gnaf.py` is still Postgres/PostGIS-native. SQL Server scripts are generated as best-effort conversions and require validation, particularly for spatial logic and advanced PostgreSQL syntax.
+
 ## What's GNAF?
 
 Have a look at [these intro slides](https://minus34.com/opendata/intro-to-gnaf.pptx) ([PDF](https://minus34.com/opendata/intro-to-gnaf.pdf)), as well as the [data.gov.au page](https://data.gov.au/dataset/geocoded-national-address-file-g-naf).
@@ -47,7 +121,7 @@ The behaviour of gnaf-loader can be controlled by specifying various command lin
 
 #### Required Arguments
 
-- `--gnaf-tables-path` specifies the path to the extracted GNAF PSV files. *This directory must be accessible by the Postgres server*, and the corresponding local path for the server to this directory may need to be set via the `local-server-dir` argument
+- `--gnaf-tables-path` specifies the path to the extracted GNAF PSV files. _This directory must be accessible by the Postgres server_, and the corresponding local path for the server to this directory may need to be set via the `local-server-dir` argument
 - `--local-server-dir` specifies the local path on the Postgres server corresponding to `gnaf-tables-path`. If the server is running locally this argument can be omitted.
 - `--admin-bdys-path` specifies the path to the extracted Shapefile admin boundary files. Unlike `gnaf-tables-path`, this path does not necessarily have to be accessible to the remote Postgres server.
 
@@ -116,7 +190,7 @@ GNAF and the Admin Boundaries are ready to use in Postgres in an AMD64 or ARM64 
 1. In your docker environment pull the image using `docker pull minus34/gnafloader:latest`
 2. Run using `docker run --publish=5433:5432 minus34/gnafloader:latest`
 3. Access Postgres in the container via port `5433`. Default login is - user: `postgres`, password: `password`
-Note: the compressed Docker image is 7Gb, uncompressed is 27Gb
+   Note: the compressed Docker image is 7Gb, uncompressed is 27Gb
 
 **WARNING: The default postgres superuser password is insecure and should be changed using:**
 

@@ -1,0 +1,54 @@
+/*
+  AUTO-GENERATED from postgres-scripts (best effort).
+  Review required, especially for PostGIS spatial functions and operators.
+*/
+
+
+
+-- create temp table of ~100m grid of gnaf address points
+DROP TABLE IF EXISTS temp_gnaf_100m_points;
+CREATE TEMPORARY TABLE temp_gnaf_100m_points AS
+WITH gnaf as (
+    SELECT st_y(geom)(5,3) as latitude,
+           st_x(geom)(6,3) as longitude,
+           person
+    FROM testing.address_principals_persons
+)
+SELECT latitude,
+       longitude,
+       sum(person) as count,
+       st_setsrid(st_makepoint(longitude, latitude), 4326) as geom
+    FROM gnaf
+    GROUP BY latitude,
+             longitude
+;
+-- OWNER clause removed for SQL Server: ALTER TABLE temp_gnaf_100m_points
+-- ANALYZE removed for SQL Server;
+
+CREATE INDEX temp_gnaf_100m_points_geom_idx ON temp_gnaf_100m_points (geom);
+ALTER TABLE temp_gnaf_100m_points CLUSTER ON temp_gnaf_100m_points_geom_idx;
+
+-- add elevation
+DROP TABLE IF EXISTS testing.gnaf_points_with_pop_and_height;
+CREATE TABLE testing.gnaf_points_with_pop_and_height AS
+SELECT gnaf.latitude,
+       gnaf.longitude,
+       gnaf.count,
+       ST_Value(dem.rast, gnaf.geom) as elevation
+FROM temp_gnaf_100m_points as gnaf
+INNER JOIN testing.srtm_3s_dem as dem on ST_Intersects(gnaf.geom, dem.rast)
+;
+-- OWNER clause removed for SQL Server: ALTER TABLE testing.gnaf_points_with_pop_and_height
+
+-- ANALYZE removed for SQL Server;
+
+
+DROP TABLE IF EXISTS temp_gnaf_100m_points;
+
+--
+-- SELECT ST_Value(dem.rast, gnaf.geom) as elevation,
+--        *
+-- FROM gnaf_202605.address_principals as gnaf
+-- INNER JOIN gnaf_202605.srtm_3s_dem as dem on ST_Intersects(gnaf.geom, dem.rast) limit 100;
+
+

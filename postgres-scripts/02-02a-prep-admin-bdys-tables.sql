@@ -3,9 +3,9 @@
 -- locality boundaries
 --------------------------------------------------------------------------------------
 
-DROP TABLE IF EXISTS admin_bdys.locality_bdys CASCADE;
+DROP TABLE IF EXISTS admin_bdys.locality_bdys ;
 CREATE TABLE admin_bdys.locality_bdys(
-  gid SERIAL NOT NULL,
+  gid integer GENERATED ALWAYS AS IDENTITY NOT NULL,
   locality_pid text NOT NULL,
 --   old_locality_pid text NULL,
   locality_name text NOT NULL,
@@ -14,9 +14,9 @@ CREATE TABLE admin_bdys.locality_bdys(
   locality_class text NOT NULL,
   address_count integer NOT NULL DEFAULT 0,
   street_count integer NOT NULL DEFAULT 0,
-  geom geometry(Multipolygon, {0}, 2) NOT NULL
-) WITH (OIDS=FALSE);
-ALTER TABLE admin_bdys.locality_bdys OWNER TO postgres;
+  geom geometry NOT NULL
+) ;
+ALTER TABLE admin_bdys.locality_bdys ;
 
 INSERT INTO admin_bdys.locality_bdys (locality_pid, locality_name, state, locality_class, geom)
 SELECT loc_pid,
@@ -44,9 +44,9 @@ CREATE TEMPORARY TABLE temp_districts (
   locality_name text NOT NULL,
   state text NOT NULL,
   locality_class text NOT NULL,
-  geom geometry(Multipolygon, {0}, 2) NULL
-) WITH (OIDS=FALSE);
-ALTER TABLE temp_districts OWNER TO postgres;
+  geom geometry NULL
+) ;
+ALTER TABLE temp_districts ;
 
 CREATE INDEX temp_districts_geom_idx ON temp_districts USING gist(geom);
 ALTER TABLE temp_districts CLUSTER ON temp_districts_geom_idx;
@@ -151,10 +151,10 @@ CREATE UNLOGGED TABLE temp_bdys
   postcode text NULL,
   state text NOT NULL,
 	locality_class text NOT NULL,
-  geom geometry(Multipolygon, {0}, 2) NOT NULL
+  geom geometry NOT NULL
 )
-WITH (OIDS=FALSE);
-ALTER TABLE temp_bdys OWNER TO postgres;
+;
+ALTER TABLE temp_bdys ;
 
 insert into temp_bdys
 select locality_pid,
@@ -225,7 +225,7 @@ ALTER TABLE admin_bdys.locality_bdys CLUSTER ON locality_bdys_geom_idx;
 -- derived postcode boundaries -- insert done using multiprocessing in load.gnaf.py
 --------------------------------------------------------------------------------------
 
-DROP TABLE IF EXISTS admin_bdys.postcode_bdys CASCADE;
+DROP TABLE IF EXISTS admin_bdys.postcode_bdys ;
 CREATE TABLE admin_bdys.postcode_bdys
 (
   gid SERIAL NOT NULL,
@@ -233,17 +233,17 @@ CREATE TABLE admin_bdys.postcode_bdys
   state text NOT NULL,
   address_count integer NOT NULL,
   street_count integer NOT NULL,
-  geom geometry(Multipolygon, {0}, 2) NOT NULL
+  geom geometry NOT NULL
 )
-WITH (OIDS=FALSE);
-ALTER TABLE admin_bdys.postcode_bdys OWNER TO postgres;
+;
+ALTER TABLE admin_bdys.postcode_bdys ;
 
 
 -- # ---------------------------------------------------------------------------------
 -- states
 --------------------------------------------------------------------------------------
 
-DROP TABLE IF EXISTS admin_bdys.state_bdys CASCADE;
+DROP TABLE IF EXISTS admin_bdys.state_bdys ;
 CREATE TABLE admin_bdys.state_bdys AS
 SELECT bdy.gid,
        tab.state_pid,
@@ -262,7 +262,7 @@ ALTER TABLE admin_bdys.state_bdys CLUSTER ON state_bdys_geom_idx;
 -- commonwealth electoral boundaries
 --------------------------------------------------------------------------------------
 
-DROP TABLE IF EXISTS admin_bdys.commonwealth_electorates CASCADE;
+DROP TABLE IF EXISTS admin_bdys.commonwealth_electorates ;
 CREATE TABLE admin_bdys.commonwealth_electorates AS
 SELECT bdy.gid,
        tab.ce_pid,
@@ -285,7 +285,7 @@ ALTER TABLE admin_bdys.commonwealth_electorates CLUSTER ON commonwealth_electora
 ---------------------------------------------------------------------------------------------------
 
 -- create lower house table
-DROP TABLE IF EXISTS admin_bdys.state_lower_house_electorates CASCADE;
+DROP TABLE IF EXISTS admin_bdys.state_lower_house_electorates ;
 CREATE TABLE admin_bdys.state_lower_house_electorates AS
 SELECT bdy.gid,
        tab.se_pid AS se_lower_pid,
@@ -310,7 +310,7 @@ ALTER TABLE admin_bdys.state_lower_house_electorates CLUSTER ON state_lower_hous
 
 -- # --
 -- create upper house table
-DROP TABLE IF EXISTS admin_bdys.state_upper_house_electorates CASCADE;
+DROP TABLE IF EXISTS admin_bdys.state_upper_house_electorates ;
 CREATE TABLE admin_bdys.state_upper_house_electorates AS
 SELECT bdy.gid,
        tab.se_pid AS se_upper_pid,
@@ -339,14 +339,14 @@ ALTER TABLE admin_bdys.state_upper_house_electorates CLUSTER ON state_upper_hous
 -- local government areas
 --------------------------------------------------------------------------------------
 
-DROP TABLE IF EXISTS admin_bdys.local_government_areas CASCADE;
+DROP TABLE IF EXISTS admin_bdys.local_government_areas ;
 CREATE TABLE admin_bdys.local_government_areas AS
 SELECT gid,
        lga_pid,
        abb_name AS name,
        lga_name AS full_name,
        state,
-       st_multi(st_union(st_buffer(geom, 0.0)))::geometry(Multipolygon, {0}, 2) AS geom
+       st_multi(st_union(st_buffer(geom, 0.0)))::geometry AS geom
   FROM raw_admin_bdys.aus_lga
   GROUP BY
        gid,
@@ -365,7 +365,7 @@ ALTER TABLE admin_bdys.local_government_areas CLUSTER ON local_government_areas_
 -- local government wards
 --------------------------------------------------------------------------------------
 
-DROP TABLE IF EXISTS admin_bdys.local_government_wards CASCADE;
+DROP TABLE IF EXISTS admin_bdys.local_government_wards ;
 CREATE TABLE admin_bdys.local_government_wards AS
 SELECT bdy.gid,
        bdy.ward_pid,
@@ -373,7 +373,7 @@ SELECT bdy.gid,
        bdy.ward_name AS name,
        lga.lga_name AS lga_name,
        bdy.state,
-       st_multi(st_union(st_buffer(bdy.geom, 0.0)))::geometry(Multipolygon, {0}, 2) AS geom
+       st_multi(st_union(st_buffer(bdy.geom, 0.0)))::geometry AS geom
   FROM raw_admin_bdys.aus_wards AS bdy
   INNER JOIN raw_admin_bdys.aus_lga AS lga ON bdy.lga_pid = lga.lga_pid
   GROUP BY bdy.gid,
